@@ -58,16 +58,23 @@ This folder contains personal Omarchy configuration and system settings. The
 
 ## Computer Hardware
 
-- Keyword: Ducky 3 One
-- Mouse: Logitech G703
-- Main monitor: Samsung 34" 21:9 3440 × 1440 60HZ using DisplayPort
-- Second monitor: Samsung 32" 9:16 3840 × 2160 60HZ using DisplayPort
-- Camera: Logitech Brio 500
-- Headset: Corsair Virtuoso 2021
-- Microphone: Yeti Blue
+- Motherboard: Gigabyte H110M-H
+- CPU: Intel Core i7-7700 (4 cores / 8 threads, 3.6 GHz)
+- GPU: NVIDIA GeForce GTX 1070 8 GB
+- RAM: 32 GB
+- Storage:
+  - 480 GB Gigabyte SATA SSD: system (LUKS + btrfs) and `/boot`
+  - 1 TB T-Force SATA SSD: `/mnt/games` (NTFS), including Jellyfin media
+- Main monitor: Samsung 34" 21:9 (SE790C), 3440 × 1440 60 Hz, DisplayPort
+- Second monitor: Samsung 32" U32J59x, 3840 × 2160 60 Hz, DisplayPort, portrait (9:16) at 1.5× scale
+- HDMI: headless dummy plug for wayvnc remote access (reports itself as an AOC 28E850, 1920 × 1080)
+- Network: Realtek RTL8111 Gigabit Ethernet
+- Bluetooth: Broadcom BCM20702A0 USB adapter
+- Keyboard: Ducky One 3 RGB
+- Mouse: Logitech G703 LIGHTSPEED (HERO), via the LIGHTSPEED USB receiver
 - Mousepad: Apple MagicPad
-- GPU: 1070Ti
-- CPU: i7-7700
-- RAM: 64GB
-- HDD TOTAL: 4TB
+- Camera: Logitech Brio 500
+- Headset: Corsair Virtuoso RGB Wireless SE
+- Speakers: KEF LSX
+- Microphone: Blue Yeti Nano
 - UPS: 1500VA
