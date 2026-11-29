@@ -27,8 +27,9 @@ This folder contains personal Omarchy configuration and system settings. The
 
 ## Logitech mouse battery source
 
-- `home/.local/bin/anso-logitech-battery` reads the G703 battery reported by Solaar and prints JSON with the percentage and battery state. It reports `null` and `unavailable` when Solaar or a usable battery reading is missing, so a bar widget can hide the indicator instead of displaying stale data.
-- Install and run Solaar with the G703 paired to a supported Logitech receiver. Poll this command at a modest interval, such as once per minute, and treat a nonzero exit code or a `null` percentage as unavailable.
+- `home/.local/bin/anso-logitech-battery` prints the G703 battery as JSON: `battery_percent`, `status` (`charging`, `discharging`, `full`, `not charging`, `error` or `unknown`), `charging` (true while the battery reports charging), `plugged_in` (true while the mouse is on external power from any source, such as a charger, a monitor's USB port or this computer, even once the battery is full), `voltage_mv` and `source`.
+- It reads the kernel's HID++ battery (`/sys/class/power_supply/hidpp_battery_*`) first, which is instant and needs no extra software, and falls back to `solaar show` when the kernel has no reading. A mouse that is switched off reports as unavailable instead of keeping its last value.
+- It prints `null` and `unavailable` with a nonzero exit code when there is no usable reading, so a bar widget can hide the indicator instead of displaying stale data. A kernel reading is cheap enough to poll every 15 seconds.
 
 ## Ultrawide audio
 

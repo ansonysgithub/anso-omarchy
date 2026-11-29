@@ -1,27 +1,137 @@
 #!/usr/bin/env python3
-"""Report the Logitech G703 battery through Solaar as one JSON object."""
+"""Report the Logitech G703 battery as one JSON object.
+
+The kernel's HID++ driver is read first: it is instant and reports the real
+charging state. Solaar is the fallback for when the kernel exposes nothing.
+`plugged_in` is true when the mouse is on external power from any source: a
+charger, a monitor's USB port or this computer.
+"""
 
 import json
 import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
+
+DEVICE = "Logitech G703"
+MODEL = re.compile(r"\bG703\b", re.IGNORECASE)
+POWER_SUPPLY = Path("/sys/class/power_supply")
+USB_DEVICES = Path("/sys/bus/usb/devices")
+LOGITECH_VENDOR = "046d"
+# USB product IDs the G703 and G703 HERO use over the charging cable.
+WIRED_PRODUCTS = {"c087", "c090"}
+
+# The G703 reports its battery through HID++ feature 0x1001 (battery voltage).
+# The mouse sets an "external power" flag, and the kernel and Solaar only report
+# these statuses while it is set; on battery alone the status is "discharging".
+EXTERNAL_POWER = {"charging", "full", "not charging"}
+
+# Solaar's BatteryStatus names mapped to the kernel's status vocabulary.
+SOLAAR_STATUS = {
+    "discharging": "discharging",
+    "recharging": "charging",
+    "almost_full": "charging",
+    "slow_recharge": "charging",
+    "full": "full",
+    "invalid_battery": "error",
+    "thermal_error": "error",
+}
 
 
-def emit(percent=None, status="unavailable"):
-    print(json.dumps({
-        "device": "Logitech G703",
+def reading(percent=None, status="unavailable", voltage_mv=None, source=None):
+    return {
+        "device": DEVICE,
         "battery_percent": percent,
         "status": status,
-    }))
+        "charging": status == "charging",
+        "plugged_in": False,
+        "voltage_mv": voltage_mv,
+        "source": source,
+    }
 
 
-def main():
+def read(path):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ""
+
+
+def to_int(text):
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def plugged_in(root=USB_DEVICES):
+    """True when the G703 is connected to this computer by its USB cable."""
+    for device in root.glob("*"):
+        if read(device / "idVendor").lower() != LOGITECH_VENDOR:
+            continue
+        if read(device / "idProduct").lower() in WIRED_PRODUCTS or MODEL.search(read(device / "product")):
+            return True
+    return False
+
+
+def from_kernel(root=POWER_SUPPLY):
+    """Read the battery the hid-logitech-hidpp driver exposes in sysfs.
+
+    Over the cable the mouse can appear twice (wireless receiver and USB), so a
+    battery that reports charging wins over one that does not.
+    """
+    found = []
+    for battery in sorted(root.glob("hidpp_battery_*")):
+        if not MODEL.search(read(battery / "model_name")):
+            continue
+        # A switched-off or disconnected mouse keeps its last values; skip them.
+        if read(battery / "online") == "0":
+            continue
+        percent = to_int(read(battery / "capacity"))
+        if percent is None or not 0 <= percent <= 100:
+            continue
+        status = read(battery / "status").lower() or "unknown"
+        microvolts = to_int(read(battery / "voltage_now"))
+        voltage_mv = microvolts // 1000 if microvolts and microvolts > 0 else None
+        found.append(reading(percent, status, voltage_mv, "kernel"))
+    return next((r for r in found if r["charging"]), found[0] if found else None)
+
+
+def parse_solaar(text):
+    """Find the G703's battery line in `solaar show` output.
+
+    Voltage-reporting devices print `Battery: 100% 4223mV , BatteryStatus.FULL.`
+    and others print `Battery: 80%, discharging.`
+    """
+    # Each paired device is a two-space-indented numbered section.
+    headers = list(re.finditer(r"(?m)^  \d+: .+$", text))
+    for index, header in enumerate(headers):
+        end = headers[index + 1].start() if index + 1 < len(headers) else len(text)
+        section = text[header.start():end]
+        if not MODEL.search(section):
+            continue
+        for line in re.finditer(r"(?im)^\s*Battery:\s*(\d{1,3})%(.*)$", section):
+            percent = int(line.group(1))
+            if not 0 <= percent <= 100:
+                continue
+            rest = line.group(2)
+            voltage = re.search(r"(\d+)\s*mV", rest, re.IGNORECASE)
+            named = re.search(r"BatteryStatus\.(\w+)", rest)
+            if named:
+                raw = named.group(1).lower()
+            else:
+                raw = re.sub(r"\d+\s*mV", "", rest, flags=re.IGNORECASE)
+                raw = raw.strip(" ,.").lower().replace(" ", "_")
+            status = SOLAAR_STATUS.get(raw, raw.replace("_", " ") or "unknown")
+            return reading(percent, status, int(voltage.group(1)) if voltage else None, "solaar")
+    return None
+
+
+def from_solaar():
     solaar = shutil.which("solaar")
     if not solaar:
-        emit()
-        return 1
-
+        return None
     try:
         result = subprocess.run(
             [solaar, "show"],
@@ -31,31 +141,20 @@ def main():
             timeout=5,
         )
     except (OSError, subprocess.SubprocessError):
-        emit()
-        return 1
+        return None
+    return parse_solaar(result.stdout)
 
-    # Solaar prints each paired device as a two-space-indented numbered
-    # section, with its battery status on a later indented line.
-    headers = list(re.finditer(r"(?m)^  \d+: .+$", result.stdout))
-    for index, header in enumerate(headers):
-        section_end = headers[index + 1].start() if index + 1 < len(headers) else len(result.stdout)
-        section = result.stdout[header.start():section_end]
-        if not re.search(r"\bG703\b", section, re.IGNORECASE):
-            continue
 
-        battery = re.search(
-            r"(?im)^\s*Battery:\s*(\d{1,3})%\s*,?\s*([^\n.]*)",
-            section,
-        )
-        if battery:
-            percent = int(battery.group(1))
-            if 0 <= percent <= 100:
-                state = battery.group(2).strip().rstrip(",").lower() or "unknown"
-                emit(percent, state)
-                return 0
-
-    emit()
-    return 1
+def main():
+    result = from_kernel() or from_solaar()
+    output = result or reading()
+    # A data cable to this computer shows up on USB even with no battery reading.
+    output["plugged_in"] = output["status"] in EXTERNAL_POWER or plugged_in()
+    if not result and output["plugged_in"]:
+        output["status"] = "plugged in"
+    print(json.dumps(output))
+    # Nonzero still means "no battery reading"; plugged_in is valid either way.
+    return 0 if result else 1
 
 
 if __name__ == "__main__":
