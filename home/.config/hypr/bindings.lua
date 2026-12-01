@@ -32,3 +32,26 @@
 -- buttons. Powering the Samsungs off drops the DisplayPort link, which has hard
 -- frozen the NVIDIA GTX 1070 twice. Any key or mouse move wakes them.
 o.bind("SUPER + CTRL + ALT + M", "Monitors off", [[sleep 1 && hyprctl dispatch 'hl.dsp.dpms({ action = "off" })']])
+
+-- Dictation keys from before Alt + Space and Right Alt became the defaults.
+-- Remove these lines to give the keys back to applications.
+if o.dictation_installed and o.dictation_installed() then
+  o.bind("SUPER + CTRL + X", "Toggle dictation", "omarchy-dictation toggle")
+  o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop")
+end
+
+-- Linked workspaces: Super + 1-0 switches DP-2 and DP-3 together, so both
+-- monitors behave like one desktop. Focus returns to the monitor you were on.
+for ws = 1, 10 do
+  o.rebind("SUPER + code:" .. (ws + 9), "Switch all monitors to workspace " .. ws, function()
+    local active = hl.get_active_monitor()
+    for _, name in ipairs({ "DP-2", "DP-3" }) do
+      if hl.get_monitor(name) then
+        o.workspaces.focus(ws, name)()
+      end
+    end
+    if active then
+      hl.dispatch(hl.dsp.focus({ monitor = active.name }))
+    end
+  end)
+end

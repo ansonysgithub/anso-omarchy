@@ -8,6 +8,7 @@ This folder contains personal Omarchy configuration and system settings. The
 - `home/.config/hypr/input.lua` selects the Spanish keyboard layout and restores normal Caps Lock behavior.
 - `home/.config/hypr/hyprland.lua` loads Omarchy defaults and adds the personal override directory to `PATH`, allowing the custom screensaver command to take precedence.
 - `home/.config/hypr/bindings.lua` adds SUPER+CTRL+ALT+M to blank the monitors with DPMS, since powering them off has frozen the NVIDIA system.
+- `home/.config/hypr/bindings.lua` also rebinds SUPER+1 to SUPER+0 so both monitors (DP-2 and DP-3) switch to that workspace together, like one desktop. Focus returns to the monitor you were on, and a monitor that is not connected is skipped.
 - `home/.config/hypr/monitors.lua` places the ultrawide (DP-2) on the left and the 4K monitor (DP-3) in portrait on the right.
 
 ## Bar
